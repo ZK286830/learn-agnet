@@ -1,6 +1,6 @@
 # learn-agnet
 
-一个最小可运行的大模型调用示例，支持 OpenAI 和 DeepSeek。
+一个最小可运行的大模型调用示例，支持 OpenAI 和 DeepSeek。程序会自动读取项目根目录下的 `.env`。
 
 ## 准备环境
 
@@ -18,17 +18,22 @@ pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-也可以直接在当前终端设置 OpenAI 环境变量：
+如果只配置 OpenAI，程序默认使用 OpenAI：
 
 ```powershell
 $env:OPENAI_API_KEY="你的 API Key"
 ```
 
-如果使用 DeepSeek，设置：
+如果配置了 DeepSeek API Key，程序会自动使用 DeepSeek，不需要再配置 `OPENAI_API_KEY`：
+
+```powershell
+$env:DEEPSEEK_API_KEY="你的 DeepSeek API Key"
+```
+
+也可以显式指定 provider：
 
 ```powershell
 $env:LLM_PROVIDER="deepseek"
-$env:DEEPSEEK_API_KEY="你的 DeepSeek API Key"
 ```
 
 ## 运行
@@ -36,6 +41,8 @@ $env:DEEPSEEK_API_KEY="你的 DeepSeek API Key"
 ```powershell
 python -m src.learn_agnet.main "用一句话介绍什么是大语言模型"
 ```
+
+如果 `.env` 中配置了 `DEEPSEEK_API_KEY`，上面的命令会自动走 DeepSeek；否则默认走 OpenAI。
 
 可以通过 `--model` 指定模型：
 

@@ -5,11 +5,51 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+from pathlib import Path
 
 from openai import OpenAI, OpenAIError
 
 
-DEFAULT_PROVIDER = os.getenv("LLM_PROVIDER", "openai").lower()
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+
+def load_env_file(path: Path = PROJECT_ROOT / ".env") -> None:
+    if not path.exists():
+        return
+
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        if key and key not in os.environ:
+            os.environ[key] = value
+
+
+def is_configured(value: str | None) -> bool:
+    if not value:
+        return False
+    lowered = value.strip().lower()
+    return lowered not in {"your_openai_api_key_here", "your_deepseek_api_key_here"}
+
+
+def resolve_default_provider() -> str:
+    configured_provider = os.getenv("LLM_PROVIDER")
+    if configured_provider:
+        provider = configured_provider.lower()
+        if provider in {"openai", "deepseek"}:
+            return provider
+    if is_configured(os.getenv("DEEPSEEK_API_KEY")):
+        return "deepseek"
+    return "openai"
+
+
+load_env_file()
+
+DEFAULT_PROVIDER = resolve_default_provider()
 DEFAULT_OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-5.5")
 DEFAULT_DEEPSEEK_MODEL = os.getenv("DEEPSEEK_MODEL", "deepseek-chat")
 DEFAULT_DEEPSEEK_BASE_URL = os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com")
@@ -30,7 +70,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--provider",
         choices=("openai", "deepseek"),
         default=DEFAULT_PROVIDER,
-        help=f"Model provider to use. Defaults to {DEFAULT_PROVIDER!r}.",
+        help="Model provider to use. Defaults to configured provider, DeepSeek when configured, otherwise OpenAI.",
     )
     parser.add_argument(
         "--model",
@@ -75,10 +115,13 @@ def main() -> int:
     args = build_parser().parse_args()
     model = resolve_model(args.provider, args.model)
 
-    if args.provider == "openai" and not os.getenv("OPENAI_API_KEY"):
-        print("Missing OPENAI_API_KEY. Set it in your environment before running.", file=sys.stderr)
+    if args.provider == "openai" and not is_configured(os.getenv("OPENAI_API_KEY")):
+        print(
+            "Missing OPENAI_API_KEY. Configure an alternate provider such as DeepSeek, or set OPENAI_API_KEY.",
+            file=sys.stderr,
+        )
         return 2
-    if args.provider == "deepseek" and not os.getenv("DEEPSEEK_API_KEY"):
+    if args.provider == "deepseek" and not is_configured(os.getenv("DEEPSEEK_API_KEY")):
         print("Missing DEEPSEEK_API_KEY. Set it in your environment before running.", file=sys.stderr)
         return 2
 
